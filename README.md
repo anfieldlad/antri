@@ -1,0 +1,157 @@
+# antri
+
+[![CI](https://github.com/anfieldlad/antri/actions/workflows/ci.yml/badge.svg)](https://github.com/anfieldlad/antri/actions/workflows/ci.yml)
+
+*Antri* is Indonesian for "to queue".
+
+antri holds your place in an online ticket waiting room for a race, a concert or a
+similar sale, and alerts you when it is your turn. It watches the page so you don't
+have to, then hands the browser back to you. You fill in the form and pay yourself.
+
+## Why
+
+Many ticket sites put buyers in a virtual waiting room. With the common setups
+(Queue-it and similar):
+
+- People who arrive **before** the sale opens wait in a pre-queue. When the sale
+  opens, their order is shuffled at random.
+- People who arrive **after** it opens go to the back, in order of arrival.
+
+So it matters more to be on the page before the sale opens than to be fast once it
+does. Some sites also open early: one 11:00 sale opened its queue at 10:50. antri
+starts checking well before the announced time and joins the queue the moment it
+appears.
+
+## What it does
+
+1. Waits until `--start`, then opens the event page in a visible browser window.
+2. Reloads the page every 20 seconds or so until it turns into a waiting room.
+3. Once queued, it **stops reloading**, because reloading can cost your place. It
+   only reads your position and ETA, and tells you when you pass 1000, 500, 100
+   and so on.
+4. When the page leaves the waiting room, it sounds an alarm, speaks, brings the
+   window to the front and can push a notification to your phone.
+
+The browser profile is kept between runs, so you can log in and save autofill
+details the day before.
+
+## What it does not do
+
+- It does not fill in forms, click pay or buy anything.
+- It does not solve CAPTCHAs. When one appears, antri alerts you and waits.
+- It does not open several sessions to jump the queue. One run holds one place.
+
+These limits are on purpose. Automated buying breaks most ticket sites' terms and
+gets orders cancelled.
+
+## Install
+
+You need Python 3.10 or later. With [pipx](https://pipx.pypa.io):
+
+```bash
+pipx install git+https://github.com/anfieldlad/antri.git
+```
+
+```bash
+pipx run --spec playwright playwright install chromium
+```
+
+Or in a virtual environment:
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install git+https://github.com/anfieldlad/antri.git
+```
+
+```bash
+.venv/bin/playwright install chromium
+```
+
+## Usage
+
+The day before, log in to the ticket site with antri's browser profile and save
+your details for autofill:
+
+```bash
+antri login https://tickets.example.com
+```
+
+Check that alerts work:
+
+```bash
+antri test-alert
+```
+
+On the day, start 30 to 60 minutes before the announced time:
+
+```bash
+antri run https://tickets.example.com/event --start 10:15
+```
+
+Some sites need you to click a button to enter the queue. antri can click it once:
+
+```bash
+antri run https://tickets.example.com/event --start 10:15 --join-text "Register now"
+```
+
+To get alerts on your phone, install the [ntfy](https://ntfy.sh) app, subscribe to a
+long random topic name and pass it with `--ntfy`. ntfy topics are public, so anyone
+who knows the name can read the messages.
+
+```bash
+antri run https://tickets.example.com/event --start 10:15 --ntfy queue-k3v9x2m7q
+```
+
+Keep the antri browser window open and the computer awake while it runs. On macOS
+you can wrap the command in `caffeinate -i`.
+
+### Options for `antri run`
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--start HH:MM` | now | When to open the page, 24-hour clock, today. |
+| `--interval SECONDS` | 20 | Reload interval before the queue opens. Minimum 10. |
+| `--queue-interval SECONDS` | 15 | How often to read the position once queued. |
+| `--join-text TEXT` | | Text of a button to click once to enter the queue. |
+| `--ready-text TEXT` | see below | Text that means the sale is open, for sites without a queue. Repeatable. |
+| `--ntfy TOPIC` | | Also push notifications to this ntfy topic. |
+| `--quiet` | | No desktop notifications or sounds. |
+| `--chrome` | | Use the installed Google Chrome instead of Playwright's Chromium. |
+| `--profile DIR` | `~/.antri/profile` | Browser profile directory. |
+
+## How it recognises pages
+
+`antri.detect` sorts each page into one of four kinds, in this order:
+
+1. **Challenge.** CAPTCHA text, or a reCAPTCHA, hCaptcha or Turnstile frame.
+2. **Queue.** A position ("Your position", "Posisi anda", ...), a known waiting-room
+   phrase, or a waiting-room host such as `queue-it.net`. The word "queue" alone is
+   not enough, because event pages mention the queue before it opens.
+3. **Ready.** One of the ready phrases, by default "Register now", "Buy tickets",
+   "Get tickets", "Daftar sekarang" and "Beli tiket". Use `--ready-text` to replace
+   them.
+4. **Other.** Anything else.
+
+Every site is different. Before the real sale, run antri against the event page and
+check that it reads the page the way you expect. If your site's waiting room is not
+recognised, please open an issue with the page text.
+
+## Development
+
+```bash
+python3 -m venv .venv && .venv/bin/pip install -e ".[dev]"
+```
+
+```bash
+.venv/bin/playwright install chromium
+```
+
+```bash
+.venv/bin/ruff check . && .venv/bin/ruff format --check . && .venv/bin/mypy && .venv/bin/pytest
+```
+
+The end-to-end tests (`-m e2e`) drive headless Chromium against a small fake
+ticket site in `tests/fake_site.py`, so they need no network access.
+
+## License
+
+[MIT](LICENSE)
