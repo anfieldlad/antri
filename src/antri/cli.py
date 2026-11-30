@@ -12,13 +12,13 @@ from pathlib import Path
 from playwright.sync_api import Error as PlaywrightError
 
 from antri import __version__
+from antri.awake import keep_awake
 from antri.config import (
     DEFAULT_PROFILE_DIR,
     MIN_POLL_INTERVAL,
     BrowserOptions,
     WatchOptions,
-    parse_clock,
-    start_datetime,
+    parse_start,
 )
 from antri.detect import DEFAULT_READY_PHRASES
 from antri.notify import ConsoleNotifier, DesktopNotifier, MultiNotifier, Notifier, NtfyNotifier
@@ -81,9 +81,10 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("url", help="event or ticket page, e.g. https://example.com/tickets")
     run.add_argument(
         "--start",
-        type=_clock,
-        metavar="HH:MM",
-        help="open the page at this time today (30-60 min before the announced time)",
+        type=_start,
+        metavar="WHEN",
+        help="when to open the page: HH:MM today or 'YYYY-MM-DD HH:MM'; "
+        "pick 30-60 min before the announced time",
     )
     run.add_argument(
         "--interval",
@@ -124,10 +125,6 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _run(args: argparse.Namespace) -> int:
-    # Imported lazily so `antri --help` and `antri test-alert` stay fast.
-    from antri.browser import open_page, wait_until_closed
-    from antri.watcher import Watcher
-
     options = WatchOptions(
         url=args.url,
         poll_interval=args.interval,
@@ -136,21 +133,42 @@ def _run(args: argparse.Namespace) -> int:
         join_text=args.join_text,
     )
     notifier = _build_notifier(args)
+    if not args.ntfy:
+        log.warning("Without --ntfy you only get alerts on this computer.")
 
-    if args.start is not None:
-        _sleep_until(start_datetime(args.start, dt.datetime.now()))
+    try:
+        with keep_awake():
+            if args.start is not None:
+                notifier.info(
+                    "antri is scheduled", f"Opening {args.url} at {args.start:%a %d %b %H:%M}."
+                )
+                _sleep_until(args.start)
+            return _watch(args, options, notifier)
+    except Exception as exc:
+        # Nobody may be watching the terminal, so a crash has to reach the phone too.
+        notifier.alert("antri stopped", f"{type(exc).__name__}: {exc}. Check the computer.")
+        raise
+
+
+def _watch(args: argparse.Namespace, options: WatchOptions, notifier: Notifier) -> int:
+    # Imported lazily so `antri --help` and `antri test-alert` stay fast.
+    from antri.browser import open_page, wait_until_closed
+    from antri.watcher import Watcher
 
     with open_page(_browser_options(args)) as page:
+        notifier.info("antri started", f"Watching {options.url}")
         try:
             Watcher(page, options, notifier).run()
-            log.info("Done. Fill in the form and pay in the browser yourself.")
-            if not args.headless:
-                log.info("The browser stays open until you close it.")
-                wait_until_closed(page)
         except PlaywrightError as exc:
             if "closed" not in str(exc).lower():
                 raise
-            log.info("Browser closed.")
+            notifier.alert("antri stopped", "The browser was closed before your turn came.")
+            return 1
+
+        log.info("Done. Fill in the form and pay in the browser yourself.")
+        if not args.headless:
+            log.info("The browser stays open until you close it.")
+            wait_until_closed(page)
     return 0
 
 
@@ -189,7 +207,9 @@ def _sleep_until(target: dt.datetime) -> None:
     if remaining <= 0:
         log.info("%s has already passed, starting now.", f"{target:%H:%M}")
         return
-    log.info("Waiting until %s to open the page. Press Ctrl+C to cancel.", f"{target:%H:%M}")
+    log.info(
+        "Waiting until %s to open the page. Press Ctrl+C to cancel.", f"{target:%a %d %b %H:%M}"
+    )
     while remaining > 0:
         time.sleep(min(remaining, 60.0))
         remaining = (target - dt.datetime.now()).total_seconds()
@@ -197,9 +217,9 @@ def _sleep_until(target: dt.datetime) -> None:
             log.info("%d min to go", remaining // 60)
 
 
-def _clock(value: str) -> dt.time:
+def _start(value: str) -> dt.datetime:
     try:
-        return parse_clock(value)
+        return parse_start(value, dt.datetime.now())
     except ValueError as exc:
         raise argparse.ArgumentTypeError(str(exc)) from None
 

@@ -24,7 +24,8 @@ appears.
 
 ## What it does
 
-1. Waits until `--start`, then opens the event page in a visible browser window.
+1. Waits until `--start` (a time today, or a date and time days ahead), keeping the
+   computer awake, then opens the event page in a visible browser window.
 2. Reloads the page every 20 seconds or so until it turns into a waiting room.
 3. Once queued, it **stops reloading**, because reloading can cost your place. It
    only reads your position and ETA, and tells you when you pass 1000, 500, 100
@@ -101,14 +102,37 @@ who knows the name can read the messages.
 antri run https://tickets.example.com/event --start 10:15 --ntfy queue-k3v9x2m7q
 ```
 
-Keep the antri browser window open and the computer awake while it runs. On macOS
-you can wrap the command in `caffeinate -i`.
+### Leaving it to run on its own
+
+You don't need to be at the computer when the sale opens. Say a sale opens at 11:00
+on Monday 7 December. On Sunday evening, run:
+
+```bash
+antri run https://tickets.example.com/event --start "2026-12-07 10:15" --ntfy queue-k3v9x2m7q
+```
+
+antri waits until Monday 10:15, then opens the page and joins the queue when it opens.
+Your phone gets a push when antri is scheduled, when it starts, when you join the
+queue, as the queue moves, and an urgent one when it is your turn. Then come back
+and finish the purchase yourself. Many sites only hold your turn for a few minutes.
+
+While you are away:
+
+- On macOS, antri keeps the computer from sleeping by itself. Closing the lid still
+  puts a laptop to sleep, so leave it open and plugged in. On Linux, turn off
+  automatic suspend yourself.
+- If antri crashes or the browser window closes, you get an urgent push saying so.
+- If a CAPTCHA appears, antri sends an urgent push and waits. Someone has to solve it
+  at the computer.
+- Log in with `antri login` beforehand, so the session is still valid on the day.
+
+Keep the antri browser window open while it runs.
 
 ### Options for `antri run`
 
 | Option | Default | Meaning |
 |---|---|---|
-| `--start HH:MM` | now | When to open the page, 24-hour clock, today. |
+| `--start WHEN` | now | When to open the page: `HH:MM` today, or `"YYYY-MM-DD HH:MM"`. 24-hour clock. |
 | `--interval SECONDS` | 20 | Reload interval before the queue opens. Minimum 10. |
 | `--queue-interval SECONDS` | 15 | How often to read the position once queued. |
 | `--join-text TEXT` | | Text of a button to click once to enter the queue. |

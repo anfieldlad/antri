@@ -5,23 +5,31 @@ import datetime as dt
 import pytest
 
 from antri.cli import build_parser
-from antri.config import parse_clock, start_datetime
+from antri.config import parse_start
+
+NOW = dt.datetime(2026, 11, 30, 9, 41, 12)
 
 
-class TestParseClock:
-    def test_valid(self) -> None:
-        assert parse_clock("10:15") == dt.time(10, 15)
-        assert parse_clock(" 9:05 ") == dt.time(9, 5)
+class TestParseStart:
+    def test_clock_is_today(self) -> None:
+        assert parse_start("10:15", NOW) == dt.datetime(2026, 11, 30, 10, 15)
+        assert parse_start(" 9:05 ", NOW) == dt.datetime(2026, 11, 30, 9, 5)
 
-    @pytest.mark.parametrize("value", ["25:00", "10", "10:61", "ten"])
+    def test_clock_that_has_passed_is_kept(self) -> None:
+        assert parse_start("08:00", NOW) == dt.datetime(2026, 11, 30, 8, 0)
+
+    def test_date_and_time(self) -> None:
+        assert parse_start("2026-12-07 10:15", NOW) == dt.datetime(2026, 12, 7, 10, 15)
+        assert parse_start("2026-12-07   10:15", NOW) == dt.datetime(2026, 12, 7, 10, 15)
+
+    def test_date_in_the_past_is_rejected(self) -> None:
+        with pytest.raises(ValueError, match="in the past"):
+            parse_start("2026-11-29 10:15", NOW)
+
+    @pytest.mark.parametrize("value", ["25:00", "10", "10:61", "ten", "2026-12-07", "07-12 10:15"])
     def test_invalid(self, value: str) -> None:
         with pytest.raises(ValueError, match="HH:MM"):
-            parse_clock(value)
-
-
-def test_start_datetime_is_today() -> None:
-    now = dt.datetime(2026, 11, 30, 9, 41, 12)
-    assert start_datetime(dt.time(10, 15), now) == dt.datetime(2026, 11, 30, 10, 15)
+            parse_start(value, NOW)
 
 
 class TestParser:
@@ -38,7 +46,7 @@ class TestParser:
                 "run",
                 "https://example.com",
                 "--start",
-                "10:15",
+                "2099-12-07 10:15",
                 "--interval",
                 "30",
                 "--ready-text",
@@ -51,7 +59,7 @@ class TestParser:
                 "topic",
             ]
         )
-        assert args.start == dt.time(10, 15)
+        assert args.start == dt.datetime(2099, 12, 7, 10, 15)
         assert args.interval == 30.0
         assert args.ready_text == ["Buy", "Daftar"]
         assert args.join_text == "Register now"
@@ -64,6 +72,7 @@ class TestParser:
             ["run", "https://example.com", "--interval", "2"],
             ["run", "https://example.com", "--queue-interval", "0"],
             ["run", "https://example.com", "--start", "noon"],
+            ["run", "https://example.com", "--start", "2020-01-01 10:00"],
         ],
     )
     def test_rejects_bad_input(self, argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
