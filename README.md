@@ -4,23 +4,26 @@
 
 *Antri* is Indonesian for "to queue".
 
-antri holds your place in an online ticket waiting room for a race, a concert or a
-similar sale, and alerts you when it is your turn. It watches the page so you don't
-have to, then hands the browser back to you. You fill in the form and pay yourself.
+antri waits in an online ticket queue for you, for a race, a concert or a similar
+sale, and calls you back when it is your turn. You fill in the form and pay yourself.
 
 ## Why
 
-Many ticket sites put buyers in a virtual waiting room. With the common setups
-(Queue-it and similar):
+Getting a ticket for a popular sale means being on standby. You have to be at the
+computer before the announced time, keep refreshing in case the queue opens early
+(one 11:00 sale opened its queue at 10:50), and then sit through a queue that can
+take an hour or more, without reloading or closing the tab. If the sale is at 11:00
+on a Monday, your Monday morning is gone.
 
-- People who arrive **before** the sale opens wait in a pre-queue. When the sale
-  opens, their order is shuffled at random.
-- People who arrive **after** it opens go to the back, in order of arrival.
+antri does the standby for you. Set it up the evening before, then go about your
+day. It opens the page at the time you choose, joins the queue as soon as it
+appears, waits in line, and pushes an alert to your phone when it is your turn.
+You only need to be there for the part that needs you: the form and the payment.
 
-So it matters more to be on the page before the sale opens than to be fast once it
-does. Some sites also open early: one 11:00 sale opened its queue at 10:50. antri
-starts checking well before the announced time and joins the queue the moment it
-appears.
+Starting early matters too. On common waiting-room setups such as Queue-it, people
+who are on the page **before** the sale opens are put in a random order when it
+opens, while people who arrive **after** go to the back of the line. Being early
+helps more than being fast, and antri is early every time.
 
 ## What it does
 
